@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>聲音共鳴檢查器｜體驗版 · Ramen Voice Lab</title>
+<style>
+  :root { color: #18333d; background: #f5f6f4; font-family: "Microsoft JhengHei","PingFang TC",sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { background: #143540; color: white; padding: 14px max(16px,calc((100% - 1100px)/2)); font: bold 21px Georgia,serif; }
+  main { width: min(1100px,calc(100% - 32px)); margin: 20px auto 32px; }
+  .hero { padding: clamp(20px,5vw,44px); margin-bottom: 18px; border-radius: 14px; background: linear-gradient(135deg,#143540,#255060); color: white; }
+  .edition { margin: 0 0 8px; color: #ffd0d9; font-weight: 700; }
+  h1 { margin: 0; font-size: clamp(28px,6vw,56px); }
+  .hero p:last-child { margin: 10px 0 0; color: #d5e9ed; }
+  .lab { overflow: hidden; border: 1px solid #d9e0df; border-radius: 8px; background: white; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; }
+  button { font: inherit; font-weight: 700; min-height: 44px; padding: 6px 12px; border: 1px solid #ced9d9; border-radius: 4px; background: white; color: #18333d; cursor: pointer; }
+  #mic { background: #18333d; color: white; }
+  button:disabled { opacity: .65; cursor: wait; }
+  #status,.note { font-size: .85rem; color: #4b636c; }
+  .graph { background: #080b10; padding-left: 52px; }
+  .plot { position: relative; }
+  canvas { display: block; width: 100%; height: clamp(230px,50vh,450px); }
+  .mark { position: absolute; left: -52px; right: 0; border-top: 1px solid #64798038; pointer-events: none; }
+  .mark span { position: absolute; left: 6px; top: 0; transform: translateY(-50%); color: #aebfc3; font: 10px monospace; }
+  .mark:first-of-type span { transform: translateY(3px); }
+  .mark:last-of-type span { transform: translateY(-120%); }
+  .note { margin: 0; padding: 9px 12px; }
+  @media (max-width: 480px) { #status { flex-basis: 100%; } }
+</style>
+</head>
+<body>
+<header>Ramen Voice Lab</header>
+<main>
+  <section class="hero">
+    <p class="edition">體驗版</p>
+    <h1>聲音共鳴檢查器</h1>
+    <p>開啟麥克風，用即時頻譜看見你的聲音。</p>
+  </section>
+  <section class="lab" aria-label="即時頻譜">
+    <div class="toolbar">
+      <button id="mic">開啟麥克風</button>
+      <button id="clear">清除頻譜</button>
+      <span id="status" role="status">準備就緒</span>
+    </div>
+    <div class="graph">
+      <div class="plot">
+        <canvas aria-label="麥克風即時頻譜，頻率範圍為 0 至 10 kHz"></canvas>
+        <div class="mark" style="top:0%"><span>10 kHz</span></div>
+        <div class="mark" style="top:20%"><span>8 kHz</span></div>
+        <div class="mark" style="top:40%"><span>6 kHz</span></div>
+        <div class="mark" style="top:60%"><span>4 kHz</span></div>
+        <div class="mark" style="top:80%"><span>2 kHz</span></div>
+        <div class="mark" style="top:100%"><span>0 kHz</span></div>
+      </div>
+    </div>
+    <p class="note">聲音只在你的瀏覽器處理，頁面不會上傳或儲存錄音。</p>
+  </section>
+</main>
+<script>
+  const canvas = document.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  const mic = document.querySelector('#mic');
+  const status = document.querySelector('#status');
+  const background = '#080b10';
+  const paletteStops = [[0, 0, 0, 0], [.22, 70, 0, 90], [.5, 255, 35, 20], [.78, 255, 220, 0], [1, 255, 255, 225]];
+  const palette = Array.from({ length: 256 }, (_, amplitude) => {
+    if (amplitude < 6) return background;
+    const intensity = Math.min(1, (amplitude - 5) / 205) ** 1.08;
+    const next = paletteStops.findIndex(([position], index) => index > 0 && intensity <= position);
+    const [from, ...base] = paletteStops[next - 1];
+    const [to, ...target] = paletteStops[next];
+    const fraction = (intensity - from) / (to - from);
+    return 'rgb(' + base.map((channel, i) => Math.floor(channel + (target[i] - channel) * fraction)).join(',') + ')';
+  });
+  let session = null;
+  let previousTime = null;
+  let remainder = 0;
+
+  function clearPlot() {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    previousTime = null;
+    remainder = 0;
+  }
+
+  function resizePlot() {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    if (canvas.width === width && canvas.height === height) return;
+    canvas.width = width;
+    canvas.height = height;
+    clearPlot();
+  }
+
+  function draw(time, current) {
+    if (current !== session) return;
+    const elapsed = previousTime === null ? 0 : Math.min(48, time - previousTime);
+    previousTime = time;
+    const columns = remainder + elapsed * canvas.width / 8000;
+    const step = Math.floor(columns);
+    remainder = columns - step;
+    if (step > 0) {
+      const x = canvas.width - step;
+      current.analyser.getByteFrequencyData(current.bins);
+      ctx.drawImage(canvas, step, 0, x, canvas.height, 0, 0, x, canvas.height);
+      for (let row = 0; row < canvas.height; row++) {
+        const hz = (1 - (row + .5) / canvas.height) * 10000;
+        const bin = Math.round(hz * current.analyser.fftSize / current.audio.sampleRate);
+        ctx.fillStyle = palette[current.bins[bin] || 0];
+        ctx.fillRect(x, row, step, 1);
+      }
+    }
+    current.frame = requestAnimationFrame((next) => draw(next, current));
+  }
+
+  function stopMic(message = '已停止') {
+    const current = session;
+    if (!current) return;
+    session = null;
+    cancelAnimationFrame(current.frame);
+    current.stream?.getTracks().forEach((track) => track.stop());
+    if (current.audio.state !== 'closed') void current.audio.close().catch(() => {});
+    mic.disabled = false;
+    mic.textContent = '開啟麥克風';
+    status.textContent = message;
+  }
+
+  async function startMic() {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!navigator.mediaDevices?.getUserMedia || !Audio) {
+      status.textContent = '請用支援麥克風的瀏覽器開啟此 HTTPS 網址。';
+      return;
+    }
+    let current;
+    try {
+      const audio = new Audio();
+      current = { audio, stream: null, frame: 0 };
+      session = current;
+      mic.disabled = true;
+      status.textContent = '正在等待麥克風權限…';
+      const resumed = audio.resume();
+      void resumed.catch(() => {});
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+      if (session !== current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      current.stream = stream;
+      await resumed;
+      if (session !== current) return;
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 4096;
+      analyser.smoothingTimeConstant = .08;
+      analyser.minDecibels = -105;
+      analyser.maxDecibels = -25;
+      current.analyser = analyser;
+      current.bins = new Uint8Array(analyser.frequencyBinCount);
+      current.source = audio.createMediaStreamSource(stream);
+      current.source.connect(analyser);
+      stream.getAudioTracks().forEach((track) => track.addEventListener('ended', () => {
+        if (session === current) stopMic('麥克風已中斷，可以重新開啟。');
+      }));
+      clearPlot();
+      mic.disabled = false;
+      mic.textContent = '停止麥克風';
+      status.textContent = '麥克風使用中';
+      current.frame = requestAnimationFrame((time) => draw(time, current));
+    } catch (error) {
+      if (current && session !== current) return;
+      const message = error.name === 'NotAllowedError'
+        ? '請允許此頁使用麥克風，再試一次。'
+        : '無法開啟麥克風，請確認裝置已連接後再試。';
+      if (session) stopMic(message);
+      else status.textContent = message;
+    }
+  }
+
+  mic.addEventListener('click', () => session ? stopMic() : void startMic());
+  document.querySelector('#clear').addEventListener('click', clearPlot);
+  window.addEventListener('resize', resizePlot);
+  window.addEventListener('pagehide', () => stopMic());
+  resizePlot();
+  clearPlot();
+</script>
+</body>
+</html>
