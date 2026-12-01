@@ -132,7 +132,9 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
   .brand { font-size: 18px; }
   .brand-mark { width: 31px; height: 31px; }
   .topbar nav { gap: 12px; font-size: 12px; }
-  .topbar nav a:last-child { display: none; }
+  .topbar nav a[href="#about"] { display: none; }
+  .topbar nav { flex-wrap: wrap; justify-content: flex-end; gap: 3px 10px; }
+  .topbar nav a { white-space: nowrap; }
   .page-shell { width: calc(100% - 28px); padding: 14px 0 44px; }
   .hero-panel { min-height: auto; margin-bottom: 18px; padding: 26px 19px; }
   .hero-copy { max-width: 100%; }
@@ -160,12 +162,20 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
   .about-section { gap: 10px; padding-top: 28px; }
   .author-inner { width: calc(100% - 30px); }
 }
+.file-picker { position: relative; display: inline-flex; align-items: center; min-height: 42px; padding: 7px 14px; border: 1px solid #b8cbd0; border-radius: 5px; background: white; font-size: 14px; font-weight: 700; cursor: pointer; }
+.file-picker:focus-within { outline: 2px solid #4a91a4; outline-offset: 3px; }
+.file-picker input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.file-player { padding: 10px 18px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; font-size: 14px; }
+.file-player audio { display: block; width: min(100%, 440px); margin-top: 6px; }
+#pitch-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.pitch-toggle, #pitch-value { font-size: 14px; }
+#pitch-value { min-width: 55px; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <header class="topbar">
   <a href="#top" class="brand"><span class="brand-mark" aria-hidden="true">≋</span>Ramen Voice Lab</a>
-  <nav aria-label="主要導覽"><a href="#analyzer">分析器</a><a href="#guide">使用方式</a><a href="#about">關於頻譜</a></nav>
+  <nav aria-label="主要導覽"><a href="#analyzer">分析器</a><a href="#guide">使用方式</a><a href="#about">關於頻譜</a><a href="#learn-more">想要學更多？</a></nav>
 </header>
 <main id="top" class="page-shell">
   <section class="hero-panel" aria-labelledby="tool-title">
@@ -186,9 +196,10 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     <p class="test-instruction">比較時用同一句話，並盡量保持相同音量和麥克風距離。</p>
     <div class="toolbar">
       <button id="mic" class="primary" type="button">開啟麥克風</button>
-      <details class="lock compact"><summary>上傳音訊檔 <small>🔒 鎖定</small></summary><p>內部學員使用</p></details>
+      <label class="file-picker">上傳音檔<input id="audio-file" type="file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.flac"></label>
       <span id="status" role="status">準備就緒</span>
     </div>
+    <div id="file-player" class="file-player" hidden><span id="audio-name"></span><audio id="audio-player" controls preload="metadata" aria-label="播放音檔"></audio></div>
     <div class="display-wrap">
       <div class="frequency-plot">
         <div class="frequency-axis" aria-hidden="true">
@@ -200,6 +211,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
           <span style="top:100%"><b>0</b></span>
         </div>
         <canvas class="spectrogram" aria-label="麥克風即時頻譜，頻率範圍為 0 至 10 kHz"></canvas>
+        <canvas id="pitch-trace" aria-hidden="true" hidden></canvas>
         <div class="frequency-guide" style="top:60%" aria-hidden="true"><span>4,000 Hz</span></div>
         <div class="frequency-guide" style="top:80%" aria-hidden="true"><span>2,000 Hz</span></div>
       </div>
@@ -211,7 +223,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     <div class="chart-controls">
       <button id="clear" class="clear" type="button">清除頻譜</button>
       <details class="lock compact"><summary>頻譜設定 <small>🔒 鎖定</small></summary><p>頻率範圍與配色切換為內部學員使用。</p></details>
-      <details class="lock compact"><summary>即時音高軌跡 <small>🔒 鎖定</small></summary><p>內部學員使用</p></details>
+      <label class="pitch-toggle"><input id="show-pitch" type="checkbox"> 顯示音高軌跡</label><output id="pitch-value" hidden>— Hz</output>
     </div>
     <section class="member-panel" aria-labelledby="members-heading">
       <div class="member-heading">
@@ -239,7 +251,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     <p>橫向是時間，右側是你剛發出的聲音。縱向是頻率，由下往上從低到高。顏色越亮，那段頻率的能量越強。</p>
   </section>
 </main>
-<footer class="author">
+<footer id="learn-more" class="author">
   <div class="author-inner">
     <div>
       <p><strong>魔王拉麵</strong></p>
@@ -267,6 +279,52 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     const fraction = (intensity - from) / (to - from);
     return 'rgb(' + base.map((channel, i) => Math.floor(channel + (target[i] - channel) * fraction)).join(',') + ')';
   });
+function detectLivePitch(wave, sampleRate) {
+  const data = new Float32Array(Math.floor(wave.length / 2));
+  let energy = 0, mean = 0;
+  for (let i = 0; i < data.length; i++) { data[i] = (wave[i * 2] + wave[i * 2 + 1]) / 2; mean += data[i]; }
+  mean /= data.length;
+  for (let i = 0; i < data.length; i++) { data[i] -= mean; energy += data[i] ** 2; }
+  if (Math.sqrt(energy / data.length) < .001) return null;
+  const rate = sampleRate / 2;
+  const min = Math.floor(rate / 1000), max = Math.min(Math.ceil(rate / 60), Math.floor(data.length / 2) - 1);
+  const size = data.length - max;
+  const difference = new Float64Array(max + 1);
+  let sum = 0;
+  for (let lag = 1; lag <= max; lag++) {
+    let value = 0;
+    for (let i = 0; i < size; i++) value += (data[i] - data[i + lag]) ** 2;
+    sum += value;
+    difference[lag] = sum ? value * lag / sum : 1;
+  }
+  // First sufficiently periodic minimum, not the strongest FFT harmonic.
+  for (let lag = min; lag < max; lag++) {
+    if (difference[lag] >= .25) continue;
+    while (lag + 1 < max && difference[lag + 1] < difference[lag]) lag++;
+    const left = difference[lag - 1], mid = difference[lag], right = difference[lag + 1];
+    const denominator = left - 2 * mid + right;
+    const offset = denominator ? Math.max(-.5, Math.min(.5, (left - right) / (2 * denominator))) : 0;
+    const hz = rate / (lag + offset);
+    return hz >= 60 && hz <= 1000 ? hz : null;
+  }
+  return null;
+}
+
+
+  const trace = document.querySelector('#pitch-trace');
+  const traceContext = trace.getContext('2d');
+  const showPitch = document.querySelector('#show-pitch');
+  const pitchValue = document.querySelector('#pitch-value');
+  const fileInput = document.querySelector('#audio-file');
+  const filePlayer = document.querySelector('#file-player');
+  const player = document.querySelector('#audio-player');
+  const audioName = document.querySelector('#audio-name');
+  let fileUrl = null;
+  let fileAudio = null;
+  let fileSource = null;
+  let plotTime = 0;
+  let lastPitchTime = -Infinity;
+  let pitchPoints = [];
   let session = null;
   let previousTime = null;
   let remainder = 0;
@@ -276,6 +334,8 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     previousTime = null;
     remainder = 0;
+    plotTime = 0;
+    resetPitch();
   }
 
   function resizePlot() {
@@ -285,6 +345,8 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     if (canvas.width === width && canvas.height === height) return;
     canvas.width = width;
     canvas.height = height;
+    trace.width = width;
+    trace.height = height;
     clearPlot();
   }
 
@@ -292,6 +354,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     if (current !== session) return;
     const elapsed = previousTime === null ? 0 : Math.min(48, time - previousTime);
     previousTime = time;
+    plotTime += elapsed;
     const columns = remainder + elapsed * canvas.width / 8000;
     const step = Math.floor(columns);
     remainder = columns - step;
@@ -306,16 +369,70 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
         ctx.fillRect(x, row, step, 1);
       }
     }
+    if (showPitch.checked) drawPitch(current);
     current.frame = requestAnimationFrame((next) => draw(next, current));
   }
 
-  function stopMic(message = '已停止') {
+  function resetPitch() {
+    pitchPoints = [];
+    lastPitchTime = -Infinity;
+    traceContext.clearRect(0, 0, trace.width, trace.height);
+    pitchValue.textContent = '— Hz';
+  }
+
+  function drawPitch(current) {
+    if (plotTime - lastPitchTime >= 50) {
+      lastPitchTime = plotTime;
+      current.analyser.getFloatTimeDomainData(current.waveform);
+      const hz = detectLivePitch(current.waveform, current.audio.sampleRate);
+      pitchPoints.push({ time: plotTime, hz });
+      while (pitchPoints[0] && plotTime - pitchPoints[0].time > 8000) pitchPoints.shift();
+      pitchValue.textContent = hz === null ? '— Hz' : Math.round(hz) + ' Hz';
+    }
+    traceContext.clearRect(0, 0, trace.width, trace.height);
+    traceContext.beginPath();
+    traceContext.strokeStyle = '#65ceff';
+    traceContext.lineWidth = Math.min(devicePixelRatio || 1, 2) * 2;
+    let previous = null;
+    for (const point of pitchPoints) {
+      const x = trace.width * (1 - (plotTime - point.time) / 8000);
+      if (point.hz === null) {
+        previous = null;
+        continue;
+      }
+      const y = trace.height * (1 - point.hz / 10000);
+      if (previous === null) traceContext.moveTo(x - 1, y);
+      traceContext.lineTo(x, y);
+      previous = point;
+    }
+    traceContext.stroke();
+  }
+
+  function connectAnalyser(current, source) {
+    const analyser = current.audio.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = .08;
+    analyser.minDecibels = -105;
+    analyser.maxDecibels = -25;
+    current.analyser = analyser;
+    current.bins = new Uint8Array(analyser.frequencyBinCount);
+    current.waveform = new Float32Array(analyser.fftSize);
+    current.source = source;
+    source.connect(analyser);
+  }
+
+  function stopSource(message = '已停止') {
     const current = session;
     if (!current) return;
     session = null;
     cancelAnimationFrame(current.frame);
     current.stream?.getTracks().forEach((track) => track.stop());
-    if (current.audio.state !== 'closed') void current.audio.close().catch(() => {});
+    if (current.kind === 'file') {
+      player.pause();
+      if (current.analyser) { current.source.disconnect(current.analyser); current.analyser.disconnect(); }
+    } else if (current.audio.state !== 'closed') {
+      void current.audio.close().catch(() => {});
+    }
     mic.disabled = false;
     mic.textContent = '開啟麥克風';
     status.textContent = message;
@@ -327,10 +444,11 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
       status.textContent = '請用支援麥克風的瀏覽器開啟此 HTTPS 網址。';
       return;
     }
+    stopSource();
     let current;
     try {
       const audio = new Audio();
-      current = { audio, stream: null, frame: 0 };
+      current = { kind: 'mic', audio, stream: null, frame: 0 };
       session = current;
       mic.disabled = true;
       status.textContent = '正在等待麥克風權限…';
@@ -346,17 +464,9 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
       current.stream = stream;
       await resumed;
       if (session !== current) return;
-      const analyser = audio.createAnalyser();
-      analyser.fftSize = 4096;
-      analyser.smoothingTimeConstant = .08;
-      analyser.minDecibels = -105;
-      analyser.maxDecibels = -25;
-      current.analyser = analyser;
-      current.bins = new Uint8Array(analyser.frequencyBinCount);
-      current.source = audio.createMediaStreamSource(stream);
-      current.source.connect(analyser);
+      connectAnalyser(current, audio.createMediaStreamSource(stream));
       stream.getAudioTracks().forEach((track) => track.addEventListener('ended', () => {
-        if (session === current) stopMic('麥克風已中斷，可以重新開啟。');
+        if (session === current) stopSource('麥克風已中斷，可以重新開啟。');
       }));
       clearPlot();
       mic.disabled = false;
@@ -368,12 +478,68 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
       const message = error.name === 'NotAllowedError'
         ? '請允許此頁使用麥克風，再試一次。'
         : '無法開啟麥克風，請確認裝置已連接後再試。';
-      if (session) stopMic(message);
+      if (session) stopSource(message);
       else status.textContent = message;
     }
   }
 
-  mic.addEventListener('click', () => session ? stopMic() : void startMic());
+  async function startFile() {
+    if (!fileUrl || session?.kind === 'file') return;
+    stopSource();
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    let current;
+    try {
+      if (!fileAudio) fileAudio = new Audio();
+      if (!fileSource) fileSource = fileAudio.createMediaElementSource(player);
+      current = { kind: 'file', audio: fileAudio, frame: 0 };
+      session = current;
+      connectAnalyser(current, fileSource);
+      current.analyser.connect(fileAudio.destination);
+      await fileAudio.resume();
+      if (session !== current || player.paused) return;
+      previousTime = null;
+      status.textContent = '正在播放音檔';
+      current.frame = requestAnimationFrame((time) => draw(time, current));
+    } catch {
+      if (!current || session === current) {
+        player.pause();
+        if (current) stopSource('這個瀏覽器無法分析此音檔。');
+        else status.textContent = '這個瀏覽器無法分析此音檔。';
+      }
+    }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    stopSource();
+    if (fileUrl) URL.revokeObjectURL(fileUrl);
+    fileUrl = URL.createObjectURL(file);
+    clearPlot();
+    audioName.textContent = file.name;
+    filePlayer.hidden = false;
+    player.src = fileUrl;
+    status.textContent = '按播放查看音檔頻譜';
+    fileInput.value = '';
+  });
+  player.addEventListener('play', startFile);
+  player.addEventListener('pause', () => {
+    if (session?.kind === 'file' && player.paused) stopSource(player.ended ? '音檔播放完畢' : '音檔已暫停');
+  });
+  player.addEventListener('ended', () => {
+    if (session?.kind === 'file') stopSource('音檔播放完畢');
+  });
+  player.addEventListener('seeking', clearPlot);
+  player.addEventListener('error', () => {
+    if (session?.kind === 'file') stopSource('無法播放此音檔，請試試 MP3 或 WAV。');
+    else status.textContent = '無法播放此音檔，請試試 MP3 或 WAV。';
+  });
+  showPitch.addEventListener('change', () => {
+    resetPitch();
+    trace.hidden = !showPitch.checked;
+    pitchValue.hidden = !showPitch.checked;
+  });
+  mic.addEventListener('click', () => session?.kind === 'mic' ? stopSource() : void startMic());
   document.querySelector('#clear').addEventListener('click', clearPlot);
   const copyQq = document.querySelector('#copy-qq');
   if (navigator.clipboard?.writeText) {
@@ -389,7 +555,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     });
   }
   window.addEventListener('resize', resizePlot);
-  window.addEventListener('pagehide', () => stopMic());
+  window.addEventListener('pagehide', () => stopSource());
   resizePlot();
   clearPlot();
 </script>
