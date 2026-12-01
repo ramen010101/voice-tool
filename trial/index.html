@@ -171,7 +171,9 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
 .file-player audio { display: block; width: min(100%, 440px); margin-top: 6px; }
 #pitch-trace { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .pitch-toggle, #pitch-value { font-size: 14px; }
-#pitch-value { min-width: 55px; font-variant-numeric: tabular-nums; }
+#pitch-value { min-width: 78px; padding: 4px 9px; border-radius: 4px; background: #eaf4f5; color: #204d5c; font-weight: 700; font-variant-numeric: tabular-nums; }
+#pitch-value[data-level="warning"] { background: #fff2d0; color: #785200; }
+#pitch-value[data-level="high"] { background: #fce3e5; color: #942536; }
 </style>
 </head>
 <body>
@@ -229,7 +231,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
     <div class="chart-controls">
       <button id="clear" class="clear" type="button">清除頻譜</button>
       <details class="lock compact"><summary>頻譜設定 <small>🔒 鎖定</small></summary><p>頻率範圍與配色切換為內部學員使用。</p></details>
-      <label class="pitch-toggle"><input id="show-pitch" type="checkbox"> 顯示音高軌跡</label><output id="pitch-value" hidden>— Hz</output>
+      <label class="pitch-toggle"><input id="show-pitch" type="checkbox" checked> 顯示音高軌跡</label><output id="pitch-value" aria-label="即時音高" aria-live="off" title="練習提醒：280 Hz 起留意音高，300 Hz 起顯示音高過高">— Hz</output>
     </div>
     <section class="member-panel" aria-labelledby="members-heading">
       <div class="member-heading">
@@ -384,7 +386,22 @@ function detectLivePitch(wave, sampleRate) {
     pitchPoints = [];
     lastPitchTime = -Infinity;
     traceContext.clearRect(0, 0, trace.width, trace.height);
-    pitchValue.textContent = '— Hz';
+    showPitchReading(null);
+  }
+
+  function showPitchReading(hz) {
+    const reading = hz === null ? null : Math.round(hz);
+    let level = 'normal';
+    let message = '';
+    if (reading !== null && reading >= 300) {
+      level = 'high';
+      message = ' · 音高過高';
+    } else if (reading !== null && reading >= 280) {
+      level = 'warning';
+      message = ' · 留意音高';
+    }
+    pitchValue.dataset.level = level;
+    pitchValue.textContent = reading === null ? '— Hz' : reading + ' Hz' + message;
   }
 
   function drawPitch(current) {
@@ -394,7 +411,7 @@ function detectLivePitch(wave, sampleRate) {
       const hz = detectLivePitch(current.waveform, current.audio.sampleRate);
       pitchPoints.push({ time: plotTime, hz });
       while (pitchPoints[0] && plotTime - pitchPoints[0].time > 8000) pitchPoints.shift();
-      pitchValue.textContent = hz === null ? '— Hz' : Math.round(hz) + ' Hz';
+      showPitchReading(hz);
     }
     traceContext.clearRect(0, 0, trace.width, trace.height);
     traceContext.beginPath();
@@ -541,11 +558,13 @@ function detectLivePitch(wave, sampleRate) {
     if (session?.kind === 'file') stopSource('無法播放此音檔，請試試 MP3 或 WAV。');
     else status.textContent = '無法播放此音檔，請試試 MP3 或 WAV。';
   });
-  showPitch.addEventListener('change', () => {
+  function updatePitchVisibility() {
     resetPitch();
     trace.hidden = !showPitch.checked;
     pitchValue.hidden = !showPitch.checked;
-  });
+  }
+  showPitch.addEventListener('change', updatePitchVisibility);
+  updatePitchVisibility();
   mic.addEventListener('click', () => session?.kind === 'mic' ? stopSource() : void startMic());
   document.querySelector('#clear').addEventListener('click', clearPlot);
   const copyQq = document.querySelector('#copy-qq');
