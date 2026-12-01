@@ -86,7 +86,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 #status { margin-left: auto; color: #465f69; font-size: 14px; }
 .spectrogram { height: clamp(260px, 43vh, 460px); }
 .frequency-axis { color: #aebec3; font-size: 11px; }
-.frequency-guide { border-color: #7c9ca458; }
+.frequency-guide { border-color: #7c9ca470; }
+.frequency-guide-top span { top: 4px; bottom: auto; }
+.frequency-guide-bottom { margin-top: -1px; }
 .time-axis { color: #aebec3; }
 .plot-footer { background: #080b10; }
 .plot-footer .time-axis { padding-left: 54px; }
@@ -185,7 +187,7 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
       <p class="hero-subtitle">用即時頻譜，看見你在練習時聲音的變化。</p>
       <p class="hero-note">聲音在你的裝置上即時處理，網頁不會上傳或儲存錄音。</p>
     </div>
-    <div class="hero-signal" aria-hidden="true"><i></i><i></i><i></i><span>800 Hz</span><span>2 kHz</span></div>
+    <div class="hero-signal" aria-hidden="true"><i></i><i></i><i></i><span>500 Hz</span><span>4 kHz</span></div>
   </section>
   <section id="analyzer" class="lab-card" aria-label="即時頻譜">
     <ol class="practice-route" aria-label="練習方式">
@@ -212,8 +214,12 @@ details.compact p { margin: 0; padding: 0 11px 8px; font-size: 13px; color: #405
         </div>
         <canvas class="spectrogram" aria-label="麥克風即時頻譜，頻率範圍為 0 至 10 kHz"></canvas>
         <canvas id="pitch-trace" aria-hidden="true" hidden></canvas>
+        <div class="frequency-guide frequency-guide-top" style="top:0%" aria-hidden="true"><span>10,000 Hz</span></div>
+        <div class="frequency-guide" style="top:20%" aria-hidden="true"><span>8,000 Hz</span></div>
+        <div class="frequency-guide" style="top:40%" aria-hidden="true"><span>6,000 Hz</span></div>
         <div class="frequency-guide" style="top:60%" aria-hidden="true"><span>4,000 Hz</span></div>
         <div class="frequency-guide" style="top:80%" aria-hidden="true"><span>2,000 Hz</span></div>
+        <div class="frequency-guide frequency-guide-bottom" style="top:100%" aria-hidden="true"><span>0 Hz</span></div>
       </div>
     </div>
     <div class="plot-footer">
