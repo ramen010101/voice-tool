@@ -28,6 +28,15 @@
   .mark:first-of-type span { transform: translateY(3px); }
   .mark:last-of-type span { transform: translateY(-120%); }
   .note { margin: 0; padding: 9px 12px; }
+  .locked { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 8px; padding: 12px; border-top: 1px solid #d9e0df; }
+  .locked details { min-width: 0; border: 1px solid #d9e0df; border-radius: 6px; background: #f5f6f4; }
+  .locked summary { cursor: pointer; padding: 11px 10px; font-size: .9rem; font-weight: 700; }
+  .locked summary span { margin-left: 4px; color: #4b636c; font-size: .78rem; font-weight: 400; }
+  .locked details p { margin: 0; padding: 0 10px 10px; color: #4b636c; font-size: .85rem; }
+  .author { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 18px; padding: 14px 12px; }
+  .author nav, .contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .author a { color: #204d5c; text-underline-offset: .2em; padding: 10px 3px; }
+  .contact strong { white-space: nowrap; }
   @media (max-width: 480px) { #status { flex-basis: 100%; } }
 </style>
 </head>
@@ -57,7 +66,40 @@
       </div>
     </div>
     <p class="note">聲音只在你的瀏覽器處理，頁面不會上傳或儲存錄音。</p>
+    <section class="locked" aria-label="進階功能">
+      <details>
+        <summary>上傳音訊檔 <span>🔒 鎖定</span></summary>
+        <p>學員版功能。體驗版可使用麥克風看即時頻譜。</p>
+      </details>
+      <details>
+        <summary>頻譜設定 <span>🔒 鎖定</span></summary>
+        <p>頻率範圍和配色切換為學員版功能。</p>
+      </details>
+      <details>
+        <summary>即時音高軌跡 <span>🔒 鎖定</span></summary>
+        <p>即時音高追蹤與練習提醒為學員版功能。</p>
+      </details>
+      <details>
+        <summary>共鳴與音色傾向 <span>🔒 鎖定</span></summary>
+        <p>氣音亮帶分析與共鳴比例為學員版功能。</p>
+      </details>
+      <details>
+        <summary>錄製練習畫面 <span>🔒 鎖定</span></summary>
+        <p>錄製和下載練習影片為學員版功能。</p>
+      </details>
+      <details>
+        <summary>儲存分析結果 <span>🔒 鎖定</span></summary>
+        <p>下載與分享分析結果圖為學員版功能。</p>
+      </details>
+    </section>
   </section>
+  <footer class="author">
+    <nav aria-label="魔王拉麵的教學頻道">
+      <strong>魔王拉麵</strong>
+      <a href="https://space.bilibili.com/2033287778" target="_blank" rel="noopener noreferrer">B 站</a>
+      <a href="https://www.youtube.com/@ramen-transvoicecoach" target="_blank" rel="noopener noreferrer">YouTube</a>
+    </nav>
+  </footer>
 </main>
 <script>
   const canvas = document.querySelector('canvas');
