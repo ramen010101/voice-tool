@@ -29,6 +29,7 @@
   .mark:last-of-type span { transform: translateY(-120%); }
   .note { margin: 0; padding: 9px 12px; }
   .locked { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 8px; padding: 12px; border-top: 1px solid #d9e0df; }
+  .locked h2 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 1rem; }
   .locked details { min-width: 0; border: 1px solid #d9e0df; border-radius: 6px; background: #f5f6f4; }
   .locked summary { cursor: pointer; padding: 11px 10px; font-size: .9rem; font-weight: 700; }
   .locked summary span { margin-left: 4px; color: #4b636c; font-size: .78rem; font-weight: 400; }
@@ -67,7 +68,8 @@
       </div>
     </div>
     <p class="note">聲音只在你的瀏覽器處理，頁面不會上傳或儲存錄音。</p>
-    <section class="locked" aria-label="進階功能">
+    <section class="locked" aria-labelledby="members-heading">
+      <h2 id="members-heading">內部學員使用</h2>
       <details>
         <summary>上傳音訊檔 <span>🔒 鎖定</span></summary>
         <p>學員版功能。體驗版可使用麥克風看即時頻譜。</p>
