@@ -37,6 +37,7 @@
   .author nav, .contact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .author a { color: #204d5c; text-underline-offset: .2em; padding: 10px 3px; }
   .contact strong { white-space: nowrap; }
+  #qq-copy-status { min-height: 1lh; font-size: .85rem; }
   @media (max-width: 480px) { #status { flex-basis: 100%; } }
 </style>
 </head>
@@ -99,6 +100,12 @@
       <a href="https://space.bilibili.com/2033287778" target="_blank" rel="noopener noreferrer">B 站</a>
       <a href="https://www.youtube.com/@ramen-transvoicecoach" target="_blank" rel="noopener noreferrer">YouTube</a>
     </nav>
+    <div class="contact">
+      <strong>學偽音（有償）</strong>
+      <span>加可愛的 QQ <b id="qq-number">2569291671</b></span>
+      <button type="button" id="copy-qq" hidden>複製 QQ</button>
+      <span id="qq-copy-status" role="status"></span>
+    </div>
   </footer>
 </main>
 <script>
@@ -225,6 +232,19 @@
 
   mic.addEventListener('click', () => session ? stopMic() : void startMic());
   document.querySelector('#clear').addEventListener('click', clearPlot);
+  const copyQq = document.querySelector('#copy-qq');
+  if (navigator.clipboard?.writeText) {
+    copyQq.hidden = false;
+    copyQq.addEventListener('click', async () => {
+      const feedback = document.querySelector('#qq-copy-status');
+      try {
+        await navigator.clipboard.writeText(document.querySelector('#qq-number').textContent);
+        feedback.textContent = '已複製';
+      } catch {
+        feedback.textContent = '請手動複製 QQ 號碼';
+      }
+    });
+  }
   window.addEventListener('resize', resizePlot);
   window.addEventListener('pagehide', () => stopMic());
   resizePlot();
